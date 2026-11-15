@@ -1,0 +1,25 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+
+# Cấu hình cá nhân của Visual Studio Code; vẫn cho phép chia sẻ cấu hình dự án.
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Secrets and local logs
+.env
+.env.*
+!.env.example
+logs/
+
+# Test output
+**/TestResults/
+
+# Dữ liệu tải lên và kết quả phát sinh tại máy
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/results/*
+!storage/results/.gitkeep
