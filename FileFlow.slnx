@@ -6,4 +6,8 @@
     <Project Path="src/FileFlow.Infrastructure/FileFlow.Infrastructure.csproj" />
     <Project Path="src/FileFlow.Worker/FileFlow.Worker.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FileFlow.IntegrationTests/FileFlow.IntegrationTests.csproj" />
+    <Project Path="tests/FileFlow.UnitTests/FileFlow.UnitTests.csproj" />
+  </Folder>
 </Solution>

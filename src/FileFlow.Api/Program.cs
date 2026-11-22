@@ -1,13 +1,43 @@
+using FileFlow.Api.DTOs;
+using FileFlow.Api.Middleware;
+using FileFlow.Application.Interfaces;
+using FileFlow.Application.Services;
+using FileFlow.Infrastructure;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+var maxUploadSizeBytes = builder.Configuration.GetValue<long>(
+    $"{FileUploadOptions.SectionName}:MaxFileSizeBytes", 20 * 1024 * 1024);
+if (maxUploadSizeBytes <= 0 || maxUploadSizeBytes > long.MaxValue - 1024 * 1024)
+    throw new InvalidOperationException("FileUpload:MaxFileSizeBytes phải lớn hơn 0 và nằm trong giới hạn hợp lệ.");
 
-builder.Services.AddControllers();
+// Cho phép phần overhead của multipart ngoài kích thước tối đa của nội dung tệp.
+var maxRequestSizeBytes = maxUploadSizeBytes + 1024 * 1024;
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = maxRequestSizeBytes);
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = maxRequestSizeBytes);
+
+builder.Services.Configure<FileUploadOptions>(builder.Configuration.GetSection(FileUploadOptions.SectionName));
+builder.Services.AddScoped<IFileManagementService, FileManagementService>();
+builder.Services.AddFileFlowInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(
+        new ApiErrorResponse("invalid_request", "Dữ liệu request không hợp lệ."));
+});
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-app.UseAuthorization();
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
