@@ -38,4 +38,4 @@ dotnet ef database update --project src/FileFlow.Infrastructure --startup-projec
 
 ## Git
 
-Commit/push và trạng thái cuối được cập nhật sau khi hoàn tất kiểm tra và đồng bộ remote.
+Commit triển khai `e76b64cd1aeeeec5f7a5cb038cde20faaf2785a8` với message `feat: implement job management and job status tracking` đã push thành công lên `origin/main` (từ `6c46aaf`). Sau push, working tree sạch và nhánh local theo kịp `origin/main`.
