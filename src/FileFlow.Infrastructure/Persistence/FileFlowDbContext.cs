@@ -6,6 +6,9 @@ namespace FileFlow.Infrastructure.Persistence;
 public sealed class FileFlowDbContext(DbContextOptions<FileFlowDbContext> options) : DbContext(options)
 {
     public DbSet<FileEntity> Files => Set<FileEntity>();
+    public DbSet<JobEntity> Jobs => Set<JobEntity>();
+    public DbSet<JobLogEntity> JobLogs => Set<JobLogEntity>();
+    public DbSet<JobResultEntity> JobResults => Set<JobResultEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

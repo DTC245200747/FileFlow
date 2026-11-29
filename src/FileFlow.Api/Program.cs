@@ -5,6 +5,7 @@ using FileFlow.Application.Services;
 using FileFlow.Infrastructure;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,10 +20,13 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = maxRequestSizeBytes);
 
 builder.Services.Configure<FileUploadOptions>(builder.Configuration.GetSection(FileUploadOptions.SectionName));
+builder.Services.Configure<JobOptions>(builder.Configuration.GetSection(JobOptions.SectionName));
 builder.Services.AddScoped<IFileManagementService, FileManagementService>();
+builder.Services.AddScoped<IJobManagementService, JobManagementService>();
 builder.Services.AddFileFlowInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 
-builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(options =>
 {
     options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(
         new ApiErrorResponse("invalid_request", "Dữ liệu request không hợp lệ."));

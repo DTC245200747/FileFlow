@@ -20,6 +20,7 @@ public static class DependencyInjection
 
         services.AddDbContext<FileFlowDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IFileRepository, FileRepository>();
+        services.AddScoped<IJobRepository, JobRepository>();
 
         var configuredStorageRoot = configuration[$"{FileStorageOptions.SectionName}:RootPath"]
             ?? new FileStorageOptions().RootPath;

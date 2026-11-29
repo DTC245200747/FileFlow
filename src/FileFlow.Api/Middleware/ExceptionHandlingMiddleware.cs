@@ -23,8 +23,8 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (DbUpdateException exception)
         {
-            logger.LogError(exception, "Lỗi khi lưu metadata tệp vào database.");
-            await WriteErrorAsync(context, StatusCodes.Status500InternalServerError, "database_error", "Không thể lưu thông tin tệp vào database.");
+            logger.LogError(exception, "Lỗi khi lưu dữ liệu vào database.");
+            await WriteErrorAsync(context, StatusCodes.Status500InternalServerError, "database_error", "Không thể lưu dữ liệu vào database.");
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {

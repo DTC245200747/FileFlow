@@ -1,11 +1,11 @@
 # FileFlow
 
-FileFlow là API quản lý metadata và nội dung tệp. Ở Giai đoạn 2–3, tệp được lưu trên filesystem; PostgreSQL chỉ lưu metadata. Hệ thống chưa tạo job, chưa xử lý nền và chưa tích hợp RabbitMQ.
+FileFlow là API quản lý metadata tệp và Job. Tệp được lưu trên filesystem; PostgreSQL lưu metadata tệp, trạng thái Job và lịch sử. Giai đoạn 4 chưa tích hợp RabbitMQ hoặc xử lý nền.
 
 ## Kiến trúc
 
-- `FileFlow.Domain`: entity và quy tắc trạng thái cơ bản.
-- `FileFlow.Application`: hợp đồng repository/storage, validator và nghiệp vụ quản lý tệp.
+- `FileFlow.Domain`: entity và quy tắc trạng thái File/Job.
+- `FileFlow.Application`: hợp đồng repository/storage, validator và nghiệp vụ quản lý File/Job.
 - `FileFlow.Infrastructure`: EF Core, PostgreSQL, repository và lưu tệp vật lý.
 - `FileFlow.Api`: controller HTTP, cấu hình, Swagger và xử lý lỗi.
 - `FileFlow.Worker`: host trống để dành cho giai đoạn sau; chưa tiêu thụ queue hay chạy xử lý nền.
@@ -30,7 +30,7 @@ dotnet run --project src/FileFlow.Api
 
 Swagger UI: `http://localhost:5161/swagger` (theo profile HTTP trong launch settings).
 
-Xem [tài liệu API](api/file-management-api.md) để thử upload, tìm kiếm, tải xuống và xóa tệp.
+Xem [tài liệu API File](api/file-management-api.md) và [API Job](api/job-management-api.md) để thử các endpoint.
 
 ## Kiểm thử
 
@@ -38,4 +38,4 @@ Xem [tài liệu API](api/file-management-api.md) để thử upload, tìm kiế
 dotnet test FileFlow.slnx
 ```
 
-Kết quả kiểm thử thực tế và giới hạn môi trường được ghi tại [báo cáo kiểm thử](report/phase-2-3-testing.md).
+Kết quả các giai đoạn trước: [báo cáo Giai đoạn 2–3](report/phase-2-3-testing.md). Kết quả Giai đoạn 4: [báo cáo kiểm thử](report/phase-4-testing.md).
