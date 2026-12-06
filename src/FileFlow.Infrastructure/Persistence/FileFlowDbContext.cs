@@ -9,6 +9,7 @@ public sealed class FileFlowDbContext(DbContextOptions<FileFlowDbContext> option
     public DbSet<JobEntity> Jobs => Set<JobEntity>();
     public DbSet<JobLogEntity> JobLogs => Set<JobLogEntity>();
     public DbSet<JobResultEntity> JobResults => Set<JobResultEntity>();
+    public DbSet<OutboxMessageEntity> OutboxMessages => Set<OutboxMessageEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

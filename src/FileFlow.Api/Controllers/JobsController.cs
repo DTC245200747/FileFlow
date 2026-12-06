@@ -20,7 +20,7 @@ public sealed class JobsController(IJobManagementService jobs) : ControllerBase
     public async Task<ActionResult<JobDto>> Create([FromBody] CreateJobApiRequest request, CancellationToken cancellationToken)
     {
         var job = await jobs.CreateAsync(new CreateJobRequest(request.FileId, request.JobType,
-            request.Parameters, request.Priority), cancellationToken);
+            request.Parameters, request.Priority, HttpContext.TraceIdentifier), cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = job.Id }, job);
     }
 

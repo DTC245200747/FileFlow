@@ -1,6 +1,7 @@
 using System.Reflection;
 using FileFlow.Application.DTOs;
 using FileFlow.Application.Interfaces;
+using FileFlow.Application.Messaging;
 using FileFlow.Application.Services;
 using FileFlow.Domain.Entities;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,11 @@ public sealed class JobManagementServiceTests
         Assert.Equal("Created", result.Logs[0].EventType);
         Assert.Equal(JobStatus.Pending, result.Logs[0].NewStatus);
         Assert.Equal(result.Id, Assert.Single(jobs.Items).Id);
+        Assert.Single(jobs.OutboxItems);
+        Assert.Equal(nameof(FileProcessingMessage), jobs.OutboxItems[0].MessageType);
+        var message = new SystemTextJsonMessageSerializer().Deserialize<FileProcessingMessage>(jobs.OutboxItems[0].Payload);
+        Assert.Equal(result.Id, message.JobId);
+        Assert.Equal(result.FileId, message.FileId);
     }
 
     [Fact]
@@ -100,6 +106,7 @@ public sealed class JobManagementServiceTests
         Assert.Null(retried.CompletedAtUtc);
         Assert.Equal("Retried", retried.Logs.Last().EventType);
         Assert.Equal(JobStatus.Failed, retried.Logs.Last().OldStatus);
+        Assert.Equal(2, jobs.OutboxItems.Count);
     }
 
     [Fact]
@@ -136,7 +143,8 @@ public sealed class JobManagementServiceTests
     {
         var jobs = new TestJobRepository();
         var files = new TestFileRepository { File = MakeFile() };
-        return (new JobManagementService(jobs, files, Options.Create(new JobOptions { DefaultMaxRetries = 3 })), jobs, files);
+        return (new JobManagementService(jobs, files, new SystemTextJsonMessageSerializer(),
+            Options.Create(new JobOptions { DefaultMaxRetries = 3 })), jobs, files);
     }
 
     private static FileEntity MakeFile(bool isDeleted = false)
@@ -156,7 +164,18 @@ public sealed class JobManagementServiceTests
     private sealed class TestJobRepository : IJobRepository
     {
         public List<JobEntity> Items { get; } = [];
-        public Task AddAsync(JobEntity job, CancellationToken cancellationToken) { Items.Add(job); return Task.CompletedTask; }
+        public List<OutboxMessageEntity> OutboxItems { get; } = [];
+        public Task AddAsync(JobEntity job, OutboxMessageEntity outboxMessage, CancellationToken cancellationToken)
+        {
+            Items.Add(job);
+            OutboxItems.Add(outboxMessage);
+            return Task.CompletedTask;
+        }
+        public Task AddOutboxAsync(OutboxMessageEntity outboxMessage, CancellationToken cancellationToken)
+        {
+            OutboxItems.Add(outboxMessage);
+            return Task.CompletedTask;
+        }
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<JobEntity?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(job => job.Id == id));

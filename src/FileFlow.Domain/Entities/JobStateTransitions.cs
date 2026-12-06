@@ -7,6 +7,7 @@ public static class JobStateTransitions
         (current, next) switch
         {
             (JobStatus.Pending, JobStatus.Cancelled) => true,
+            (JobStatus.Pending, JobStatus.Queued) => true,
             (JobStatus.Failed, JobStatus.Pending) => true,
             _ => false
         };

@@ -52,6 +52,14 @@ public sealed class JobEntity
         UpdatedAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc);
     }
 
+    /// <summary>Chỉ gọi sau khi RabbitMQ xác nhận publisher message.</summary>
+    public void MarkQueued(DateTime queuedAtUtc)
+    {
+        JobStateTransitions.EnsureAllowed(Status, JobStatus.Queued);
+        Status = JobStatus.Queued;
+        UpdatedAtUtc = DateTime.SpecifyKind(queuedAtUtc, DateTimeKind.Utc);
+    }
+
     public void Retry(DateTime occurredAtUtc)
     {
         JobStateTransitions.EnsureAllowed(Status, JobStatus.Pending);

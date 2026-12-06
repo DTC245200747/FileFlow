@@ -3,6 +3,8 @@ using FileFlow.Api.Middleware;
 using FileFlow.Application.Interfaces;
 using FileFlow.Application.Services;
 using FileFlow.Infrastructure;
+using FileFlow.Infrastructure.Messaging;
+using FileFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
@@ -24,6 +26,7 @@ builder.Services.Configure<JobOptions>(builder.Configuration.GetSection(JobOptio
 builder.Services.AddScoped<IFileManagementService, FileManagementService>();
 builder.Services.AddScoped<IJobManagementService, JobManagementService>();
 builder.Services.AddFileFlowInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+builder.Services.AddFileFlowMessaging(builder.Configuration);
 
 builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(options =>
@@ -41,6 +44,48 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.MapControllers();
+app.MapGet("/health", async (FileFlowDbContext dbContext,
+    IRabbitMqConnectionProvider rabbitMq, CancellationToken cancellationToken) =>
+{
+    var postgresHealthy = false;
+    try
+    {
+        postgresHealthy = await dbContext.Database.CanConnectAsync(cancellationToken);
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        throw;
+    }
+    catch
+    {
+        // Báo trạng thái DB thay vì trả stack trace hoặc để health endpoint thành 500.
+    }
+    var rabbitHealthy = false;
+    try
+    {
+        rabbitHealthy = (await rabbitMq.GetConnectionAsync(cancellationToken)).IsOpen;
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        throw;
+    }
+    catch
+    {
+        // Health endpoint chỉ trả trạng thái, không đưa chi tiết connection hay credentials ra response.
+    }
+
+    var healthy = postgresHealthy && rabbitHealthy;
+    return Results.Json(new
+    {
+        status = healthy ? "Healthy" : "Unhealthy",
+        checks = new
+        {
+            api = "Healthy",
+            postgresql = postgresHealthy ? "Healthy" : "Unhealthy",
+            rabbitmq = rabbitHealthy ? "Healthy" : "Unhealthy"
+        }
+    }, statusCode: healthy ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+});
 
 app.Run();
 

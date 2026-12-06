@@ -4,7 +4,8 @@ namespace FileFlow.Application.Interfaces;
 
 public interface IJobRepository
 {
-    Task AddAsync(JobEntity job, CancellationToken cancellationToken);
+    Task AddAsync(JobEntity job, OutboxMessageEntity outboxMessage, CancellationToken cancellationToken);
+    Task AddOutboxAsync(OutboxMessageEntity outboxMessage, CancellationToken cancellationToken);
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<(IReadOnlyList<JobEntity> Items, long TotalCount)> GetPageAsync(int skip, int pageSize,
         JobStatus? status, JobType? jobType, Guid? fileId, string? search, bool newestFirst,

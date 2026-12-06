@@ -3,7 +3,8 @@ using System.Text.Json;
 
 namespace FileFlow.Application.DTOs;
 
-public sealed record CreateJobRequest(Guid FileId, JobType JobType, System.Text.Json.JsonElement? Parameters = null, int Priority = 0);
+public sealed record CreateJobRequest(Guid FileId, JobType JobType, System.Text.Json.JsonElement? Parameters = null,
+    int Priority = 0, string? CorrelationId = null);
 public sealed record JobFileDto(Guid Id, string OriginalFileName, string Extension, string ContentType, long SizeBytes);
 public sealed record JobLogDto(Guid Id, string EventType, JobStatus? OldStatus, JobStatus? NewStatus, string Message, DateTime CreatedAtUtc);
 public sealed record JobDto(Guid Id, Guid FileId, JobFileDto? File, JobType JobType, JobStatus Status,

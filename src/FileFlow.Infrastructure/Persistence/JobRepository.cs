@@ -6,8 +6,14 @@ namespace FileFlow.Infrastructure.Persistence;
 
 public sealed class JobRepository(FileFlowDbContext dbContext) : IJobRepository
 {
-    public Task AddAsync(JobEntity job, CancellationToken cancellationToken) =>
-        dbContext.Jobs.AddAsync(job, cancellationToken).AsTask();
+    public async Task AddAsync(JobEntity job, OutboxMessageEntity outboxMessage, CancellationToken cancellationToken)
+    {
+        await dbContext.Jobs.AddAsync(job, cancellationToken);
+        await dbContext.OutboxMessages.AddAsync(outboxMessage, cancellationToken);
+    }
+
+    public Task AddOutboxAsync(OutboxMessageEntity outboxMessage, CancellationToken cancellationToken) =>
+        dbContext.OutboxMessages.AddAsync(outboxMessage, cancellationToken).AsTask();
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => dbContext.SaveChangesAsync(cancellationToken);
 

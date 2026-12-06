@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FileFlow.Application.DTOs;
 using FileFlow.Application.Interfaces;
+using FileFlow.Application.Messaging;
 using FileFlow.Domain.Entities;
 using Microsoft.Extensions.Options;
 
@@ -9,6 +10,7 @@ namespace FileFlow.Application.Services;
 public sealed class JobManagementService(
     IJobRepository jobs,
     IFileRepository files,
+    IMessageSerializer serializer,
     IOptions<JobOptions> options) : IJobManagementService
 {
     public async Task<JobDto> CreateAsync(CreateJobRequest request, CancellationToken cancellationToken)
@@ -37,11 +39,22 @@ public sealed class JobManagementService(
             throw new FileFlowException("file_not_found", "Không tìm thấy tệp hoặc tệp đã bị xóa.", 404);
 
         var now = DateTime.UtcNow;
-        var job = new JobEntity(Guid.NewGuid(), file.Id, request.JobType, parameters, request.Priority,
+        var jobId = Guid.NewGuid();
+        var messageId = Guid.NewGuid();
+        var job = new JobEntity(jobId, file.Id, request.JobType, parameters, request.Priority,
             options.Value.DefaultMaxRetries, now);
         job.Logs.Add(new JobLogEntity(Guid.NewGuid(), job.Id, "Created", null, JobStatus.Pending,
             "Công việc được tạo và đang chờ xử lý.", now));
-        await jobs.AddAsync(job, cancellationToken);
+        System.Text.Json.JsonElement? messageParameters = request.Parameters is { } requestParameters
+            ? requestParameters.Clone()
+            : null;
+        var message = new FileProcessingMessage(1, messageId, job.Id, file.Id, request.JobType,
+            messageParameters, now, request.CorrelationId);
+        var outbox = new OutboxMessageEntity(Guid.NewGuid(), messageId, job.Id,
+            nameof(FileProcessingMessage), serializer.Serialize(message), now);
+
+        // EF Core lưu Job, log tạo và Outbox trong cùng transaction PostgreSQL.
+        await jobs.AddAsync(job, outbox, cancellationToken);
         await jobs.SaveChangesAsync(cancellationToken);
         return ToDto(job);
     }
@@ -97,6 +110,17 @@ public sealed class JobManagementService(
         var now = job.UpdatedAtUtc;
         job.Logs.Add(new JobLogEntity(Guid.NewGuid(), job.Id, "Retried", oldStatus, job.Status,
             $"Người dùng yêu cầu thử lại (lần {job.RetryCount}/{job.MaxRetries}).", now));
+        var messageId = Guid.NewGuid();
+        System.Text.Json.JsonElement? parameters = null;
+        if (job.Parameters is not null)
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(job.Parameters);
+            parameters = document.RootElement.Clone();
+        }
+        var message = new FileProcessingMessage(1, messageId, job.Id, job.FileId, job.JobType,
+            parameters, now, null);
+        await jobs.AddOutboxAsync(new OutboxMessageEntity(Guid.NewGuid(), messageId, job.Id,
+            nameof(FileProcessingMessage), serializer.Serialize(message), now), cancellationToken);
         await jobs.SaveChangesAsync(cancellationToken);
         return ToDto(job);
     }
