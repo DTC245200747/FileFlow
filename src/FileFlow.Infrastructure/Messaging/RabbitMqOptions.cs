@@ -13,6 +13,10 @@ public sealed class RabbitMqOptions
     public int RecoveryIntervalSeconds { get; set; } = 5;
     public int HeartbeatSeconds { get; set; } = 30;
     public ushort PrefetchCount { get; set; } = 8;
+    public ushort ConsumerConcurrency { get; set; } = 4;
+    public int PendingJobWaitAttempts { get; set; } = 5;
+    public int PendingJobWaitDelayMilliseconds { get; set; } = 100;
+    public int ReconnectDelaySeconds { get; set; } = 5;
     public string Exchange { get; set; } = "fileflow.exchange";
     public string ExchangeType { get; set; } = "direct";
     public string Queue { get; set; } = "fileflow.jobs";

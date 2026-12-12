@@ -1,7 +1,7 @@
 namespace FileFlow.Worker;
 
 /// <summary>
-/// Worker nền của FileFlow. Các consumer sẽ được bổ sung ở giai đoạn sau.
+/// Worker nền chuyên publish các bản ghi Outbox đã commit lên RabbitMQ.
 /// </summary>
 public class Worker(
     IServiceScopeFactory scopeFactory,
@@ -11,7 +11,7 @@ public class Worker(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("Outbox publisher đã khởi động; không có Consumer trong Giai đoạn 5.");
+        logger.LogInformation("Outbox publisher đã khởi động.");
         while (!stoppingToken.IsCancellationRequested)
         {
             var processed = 0;
@@ -29,7 +29,7 @@ public class Worker(
             }
             catch (Exception exception)
             {
-                logger.LogError("Lỗi khi đọc Outbox. ErrorType={ErrorType}; batch sẽ được thử lại.", exception.GetType().Name);
+                logger.LogError("Outbox publisher gặp lỗi tạm thời. ErrorType={ErrorType}; batch sẽ được thử lại.", exception.GetType().Name);
             }
 
             if (processed == 0)

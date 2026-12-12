@@ -2,6 +2,8 @@ using FileFlow.Application.Interfaces;
 using FileFlow.Infrastructure.Persistence;
 using FileFlow.Infrastructure.Messaging;
 using FileFlow.Infrastructure.Storage;
+using FileFlow.Application.Messaging;
+using FileFlow.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,8 @@ public static class DependencyInjection
         services.AddDbContext<FileFlowDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IFileRepository, FileRepository>();
         services.AddScoped<IJobRepository, JobRepository>();
+        services.AddScoped<IJobMessageRepository, JobMessageRepository>();
+        services.AddScoped<IJobMessageHandler, JobMessageHandler>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
 
         var configuredStorageRoot = configuration[$"{FileStorageOptions.SectionName}:RootPath"]

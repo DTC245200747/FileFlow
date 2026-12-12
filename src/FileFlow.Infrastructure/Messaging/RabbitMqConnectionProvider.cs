@@ -11,6 +11,7 @@ public sealed class RabbitMqConnectionProvider(
 {
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
     private IConnection? _connection;
+    private volatile bool _automaticRecoveryInProgress;
 
     public async Task<IConnection> GetConnectionAsync(CancellationToken cancellationToken)
     {
@@ -18,10 +19,13 @@ public sealed class RabbitMqConnectionProvider(
         try
         {
             if (_connection?.IsOpen == true) return _connection;
+            if (_connection is not null && _automaticRecoveryInProgress)
+                return _connection;
             if (_connection is not null)
             {
                 await _connection.DisposeAsync();
                 _connection = null;
+                _automaticRecoveryInProgress = false;
             }
 
             if (string.IsNullOrWhiteSpace(options.UserName) || string.IsNullOrWhiteSpace(options.Password))
@@ -39,6 +43,7 @@ public sealed class RabbitMqConnectionProvider(
                 ContinuationTimeout = TimeSpan.FromSeconds(options.PublishTimeoutSeconds),
                 RequestedHeartbeat = TimeSpan.FromSeconds(options.HeartbeatSeconds),
                 NetworkRecoveryInterval = TimeSpan.FromSeconds(options.RecoveryIntervalSeconds),
+                ConsumerDispatchConcurrency = options.ConsumerConcurrency,
                 AutomaticRecoveryEnabled = true,
                 TopologyRecoveryEnabled = true
             };
@@ -49,8 +54,21 @@ public sealed class RabbitMqConnectionProvider(
                 connection = await factory.CreateConnectionAsync(cancellationToken);
                 connection.ConnectionShutdownAsync += (_, args) =>
                 {
+                    _automaticRecoveryInProgress = args.Initiator == ShutdownInitiator.Library;
                     logger.LogWarning("Kết nối RabbitMQ bị đóng. Code={Code}, Initiator={Initiator}.",
                         args.ReplyCode, args.Initiator);
+                    return Task.CompletedTask;
+                };
+                connection.RecoverySucceededAsync += (_, _) =>
+                {
+                    _automaticRecoveryInProgress = false;
+                    logger.LogInformation("Kết nối RabbitMQ đã phục hồi.");
+                    return Task.CompletedTask;
+                };
+                connection.ConnectionRecoveryErrorAsync += (_, args) =>
+                {
+                    logger.LogWarning("RabbitMQ chưa thể phục hồi kết nối. ErrorType={ErrorType}.",
+                        args.Exception.GetType().Name);
                     return Task.CompletedTask;
                 };
                 await topology.InitializeAsync(connection, cancellationToken);
@@ -62,11 +80,13 @@ public sealed class RabbitMqConnectionProvider(
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 if (connection is not null) await connection.DisposeAsync();
+                _automaticRecoveryInProgress = false;
                 throw;
             }
             catch (Exception exception)
             {
                 if (connection is not null) await connection.DisposeAsync();
+                _automaticRecoveryInProgress = false;
                 logger.LogWarning("Không thể kết nối/khai báo topology RabbitMQ. ErrorType={ErrorType}.", exception.GetType().Name);
                 throw;
             }
@@ -83,6 +103,7 @@ public sealed class RabbitMqConnectionProvider(
         {
             await _connection.DisposeAsync();
             _connection = null;
+            _automaticRecoveryInProgress = false;
         }
         _connectionLock.Dispose();
     }

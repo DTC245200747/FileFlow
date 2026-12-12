@@ -1,37 +1,31 @@
-# FileFlow
+# Tài liệu FileFlow
 
-FileFlow quản lý metadata tệp và Job. File nằm trên filesystem; PostgreSQL lưu metadata, trạng thái Job, lịch sử và Outbox. RabbitMQ nhận message từ Outbox Publisher. Giai đoạn 5 chưa có Consumer xử lý file; phần này dành cho Giai đoạn 6.
+FileFlow đã hoàn thành Giai đoạn 1–6. Hệ thống có API quản lý file/Job, PostgreSQL, RabbitMQ Outbox Publisher và Worker Consumer. Consumer chỉ nhận Job từ Queued sang Processing; xử lý file thật và hoàn tất Job thuộc Giai đoạn 7.
 
-## Kiến trúc
+## Thành phần
 
-- `FileFlow.Domain`: entity và quy tắc trạng thái File/Job/Outbox.
-- `FileFlow.Application`: hợp đồng repository, message contract, serializer và nghiệp vụ File/Job/Outbox.
-- `FileFlow.Infrastructure`: EF Core, PostgreSQL, filesystem, RabbitMQ topology và publisher.
-- `FileFlow.Api`: HTTP API, Swagger và health endpoint.
-- `FileFlow.Worker`: tiến trình nền poll Outbox và publish message; chưa consume queue.
+- `FileFlow.Domain`: entity, enum và quy tắc trạng thái File/Job/Outbox.
+- `FileFlow.Application`: service, DTO, repository contract và message contract.
+- `FileFlow.Infrastructure`: EF Core/PostgreSQL, filesystem, RabbitMQ topology và publisher.
+- `FileFlow.Api`: endpoint quản lý File/Job, Swagger và health check.
+- `FileFlow.Worker`: Outbox publisher và RabbitMQ Consumer chạy như Hosted Service.
 
-## Khởi chạy
+## Hướng dẫn sử dụng
 
-Cần .NET SDK 10, PostgreSQL và RabbitMQ. Cấu hình `ConnectionStrings:FileFlow` và credentials RabbitMQ qua User Secrets hoặc environment variables. Không commit `.env` hay secrets.
-
-Xem [hướng dẫn RabbitMQ](rabbitmq-integration.md) để chạy broker với Docker Compose, thiết lập credentials, khởi chạy API/Worker và theo dõi Management UI. Áp dụng migration bằng lệnh tại [thiết kế database](database-design.md) sau khi cấu hình PostgreSQL.
-
-```powershell
-dotnet restore
-dotnet build
-dotnet test
-dotnet run --project src/FileFlow.Api
-dotnet run --project src/FileFlow.Worker
-```
-
-Swagger UI theo profile HTTP: `http://localhost:5161/swagger`. Health check: `GET /health`.
-
-## Giai đoạn 5
-
-- [RabbitMQ và luồng tích hợp](rabbitmq-integration.md)
-- [Message Contract](message-contract.md)
-- [Transactional Outbox](outbox-pattern.md)
-- [Báo cáo kiểm thử Giai đoạn 5](report/phase-5-testing.md)
+- Bắt đầu ở [README gốc](../README.md) để cài đặt và chạy local.
+- [Thiết kế database và migration](database-design.md)
 - [API quản lý File](api/file-management-api.md)
 - [API quản lý Job](api/job-management-api.md)
+- [Worker và Consumer](worker-consumer.md)
+- [Tích hợp RabbitMQ](rabbitmq-integration.md)
+- [Message Contract](message-contract.md)
+- [Transactional Outbox](outbox-pattern.md)
 - [Quản lý Job](job-management.md)
+
+## Báo cáo
+
+- [Giai đoạn 2–3](report/phase-2-3-testing.md)
+- [Giai đoạn 4](report/phase-4-testing.md)
+- [Giai đoạn 5](report/phase-5-testing.md)
+- [Giai đoạn 6](report/phase-6-testing.md)
+- [Giai đoạn 6](report/phase-6-testing.md)

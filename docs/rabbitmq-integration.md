@@ -2,7 +2,7 @@
 
 ## Vai trò trong FileFlow
 
-RabbitMQ là message broker: API và thành phần xử lý nền có thể giao tiếp qua message mà không cần xử lý file trong cùng HTTP request. API ghi nhận Job nhanh chóng; Outbox Publisher chạy nền và chuyển các message đã lưu sang RabbitMQ. Queue giữ message cho Consumer ở Giai đoạn 6. Ở Giai đoạn 5 chưa có Consumer nên message đã publish sẽ nằm trong queue.
+RabbitMQ là message broker: API và thành phần xử lý nền có thể giao tiếp qua message mà không cần xử lý file trong cùng HTTP request. API ghi nhận Job nhanh chóng; Outbox Publisher chạy nền và chuyển các message đã lưu sang RabbitMQ. Consumer Giai đoạn 6 nhận Job từ queue và chuyển sang Processing sau khi cập nhật PostgreSQL.
 
 Topology được khai báo tập trung tại `RabbitMqTopologyInitializer` và có thể khai báo lại an toàn:
 
@@ -15,7 +15,7 @@ Topology được khai báo tập trung tại `RabbitMqTopologyInitializer` và 
 | Dead Letter Queue | `fileflow.failed` (durable) | Giữ message dead-letter để kiểm tra |
 | Dead Letter Routing Key | `file.process.failed` | Định tuyến dead-letter đến queue lỗi |
 
-Message được đánh dấu persistent và queue/exchange durable để broker có thể khôi phục chúng sau khi khởi động lại (cần cấu hình lưu trữ bền vững của broker). `PrefetchCount` được cấu hình sẵn cho Consumer tương lai, chưa được dùng vì Giai đoạn 5 không tạo Consumer.
+Message được đánh dấu persistent và queue/exchange durable để broker có thể khôi phục chúng sau khi khởi động lại (cần cấu hình lưu trữ bền vững của broker). Consumer dùng `PrefetchCount` để giới hạn delivery chưa ACK; `ConsumerConcurrency` giới hạn số callback xử lý song song.
 
 ## Publisher và xác nhận
 
@@ -50,11 +50,11 @@ dotnet run --project src/FileFlow.Api
 dotnet run --project src/FileFlow.Worker
 ```
 
-PostgreSQL phải được cấu hình và migration `AddTransactionalOutbox` phải được áp dụng trước. Worker poll Outbox; API không publish message trực tiếp. Gửi `POST /api/jobs`, sau đó theo dõi Job, Outbox và queue trong Management UI. Endpoint `GET /health` trả 200 khi API, PostgreSQL và RabbitMQ đều dùng được; nếu một dependency không khả dụng, trả 503 và trạng thái từng dependency.
+PostgreSQL phải được cấu hình và migration `AddTransactionalOutbox` phải được áp dụng trước. Worker poll Outbox và consume queue; API không publish message trực tiếp. Gửi `POST /api/jobs`, sau đó theo dõi trạng thái Job, Outbox và queue trong Management UI. `GET /health` trên API kiểm tra API, PostgreSQL và RabbitMQ; HTTP 200 khi các dependency dùng được, nếu không trả 503 cùng trạng thái từng dependency.
 
 ## Theo dõi
 
-Trong Management UI, xem `Exchanges` để xác nhận exchange/binding; `Queues` để xem Ready/Unacked và message; `Connections`/`Channels` để kiểm tra kết nối. Giai đoạn này chưa có consumer, vì vậy không kỳ vọng số Consumers lớn hơn 0. Outbox lỗi quá số lần retry được giữ ở trạng thái Failed trong PostgreSQL để phục hồi thủ công theo [tài liệu Outbox](outbox-pattern.md).
+Trong Management UI, xem `Exchanges` để xác nhận exchange/binding; `Queues` để xem Ready/Unacked, số Consumers và queue `fileflow.failed`; `Connections`/`Channels` để kiểm tra kết nối. Message bị từ chối với `requeue: false` được Dead Letter Exchange định tuyến tới DLQ. Outbox vượt số lần retry vẫn được giữ ở trạng thái Failed trong PostgreSQL để phục hồi thủ công theo [tài liệu Outbox](outbox-pattern.md).
 
 ## Luồng tổng thể
 
@@ -65,7 +65,9 @@ flowchart LR
     DB --> Publisher[Outbox Publisher trong Worker]
     Publisher -->|persistent message + confirm| Exchange[Direct exchange<br/>fileflow.exchange]
     Exchange -->|file.process| Queue[(fileflow.jobs)]
-    Queue -. Consumer Giai đoạn 6 .-> Future[Worker xử lý Job]
+    Queue --> Consumer[Consumer Giai đoạn 6]
+    Consumer -->|Queued → Processing + JobLog| DB
+    Consumer -. xử lý file Giai đoạn 7 .-> Future[Worker xử lý Job]
     Queue -. dead-letter .-> DLX[Exchange fileflow.dlx]
     DLX --> DLQ[(fileflow.failed)]
 ```
@@ -77,6 +79,7 @@ sequenceDiagram
     participant D as PostgreSQL
     participant W as Outbox Publisher
     participant R as RabbitMQ
+    participant X as Consumer
     C->>A: POST /api/jobs
     A->>D: Lưu Job Pending + JobLog + Outbox
     D-->>A: Transaction commit
@@ -85,8 +88,12 @@ sequenceDiagram
     W->>R: Publish persistent message
     R-->>W: Publisher confirm
     W->>D: Outbox Processed, Job Queued, ghi JobLog
+    R-->>X: Deliver FileProcessingMessage
+    X->>D: Kiểm tra MessageId, Job và File
+    D-->>X: Chuyển Queued → Processing + JobLog
+    X->>R: Manual ACK
 ```
 
 ## Phạm vi
 
-Giai đoạn 5 chỉ tạo topology và publisher. Chưa có Consumer, xử lý file, chuyển Job sang Processing/Completed, thumbnail, ZIP, frontend hay SignalR. Xem thêm [Message Contract](message-contract.md) và [Transactional Outbox](outbox-pattern.md).
+Giai đoạn 6 đã thêm Consumer và chỉ nhận Job sang Processing. Chưa xử lý nội dung file, hoàn tất Job, tạo thumbnail/ZIP, frontend hay SignalR. Xem [Worker và Consumer](worker-consumer.md), [Message Contract](message-contract.md) và [Transactional Outbox](outbox-pattern.md).

@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FileFlow.Application\FileFlow.Application.csproj" />
     <ProjectReference Include="..\..\src\FileFlow.Infrastructure\FileFlow.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\FileFlow.Worker\FileFlow.Worker.csproj" />
   </ItemGroup>
 
 </Project>

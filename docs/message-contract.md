@@ -7,7 +7,7 @@
 | `Version` | integer | Phiên bản contract; hiện tại là `1` |
 | `MessageId` | Guid | Định danh duy nhất, dùng cho trace và xử lý idempotent |
 | `JobId` | Guid | Định danh Job trong FileFlow |
-| `FileId` | Guid | Định danh metadata file; Worker lấy file qua ứng dụng khi Giai đoạn 6 |
+| `FileId` | Guid | Định danh metadata file; Consumer đối chiếu với File gắn với Job |
 | `JobType` | enum dạng chuỗi trong JSON | Loại tác vụ, hiện được khai báo trong Domain |
 | `Parameters` | object JSON tùy chọn | Tham số nghiệp vụ đã kiểm tra; không chứa nội dung file |
 | `CreatedAtUtc` | ISO-8601 UTC | Thời gian tạo thông điệp |
@@ -28,4 +28,4 @@ Ví dụ:
 }
 ```
 
-`MessageId` cũng được đặt trong AMQP properties cùng `ContentType=application/json`, contract version và Job ID. Khi thay đổi schema, tăng `Version` và giữ khả năng tương thích cho Consumer đang triển khai. RabbitMQ hỗ trợ giao nhận at-least-once; Consumer tương lai cần idempotent theo `MessageId` vì publisher có thể gửi lại nếu broker đã nhận nhưng ứng dụng chưa kịp ghi trạng thái Outbox.
+`MessageId` cũng được đặt trong AMQP properties cùng `ContentType=application/json`, contract version và Job ID. Consumer đối chiếu MessageId với Outbox đã Processed trước khi chuyển Job sang Processing. Khi thay đổi schema, tăng `Version` và giữ khả năng tương thích cho Consumer đang triển khai. RabbitMQ giao nhận at-least-once; Consumer dùng MessageId cùng trạng thái Job để bỏ qua delivery trùng.

@@ -1,6 +1,6 @@
 # Quản lý Job
 
-Giai đoạn 4 quản lý yêu cầu xử lý file và trạng thái trong PostgreSQL. Giai đoạn này không xử lý nội dung file, không gửi message và không chạy Worker.
+Giai đoạn 4 xây dựng API quản lý Job; Giai đoạn 5 thêm Outbox/publisher và Giai đoạn 6 thêm Consumer. Worker hiện chỉ nhận Job sang Processing; chưa xử lý nội dung file.
 
 ## Quy trình tạo
 
@@ -19,12 +19,12 @@ stateDiagram-v2
     Pending --> Cancelled: Người dùng hủy
     Failed --> Pending: Người dùng retry còn lượt
     Pending --> Queued: Giai đoạn 5 / RabbitMQ
-    Queued --> Processing: Giai đoạn 6 / Worker
-    Processing --> Completed: Worker hoàn tất
-    Processing --> Failed: Worker báo lỗi
+    Queued --> Processing: Giai đoạn 6 / Consumer tiếp nhận
+    Processing --> Completed: Giai đoạn 7 / Processor
+    Processing --> Failed: Giai đoạn 7 / Processor
 ```
 
-API Giai đoạn 4 chỉ cho phép `Pending → Cancelled` và `Failed → Pending`. Các đường chuyển tương lai là định hướng kiến trúc, chưa có API, publisher hay Worker thực hiện. Không cho phép client gửi status để tự đặt trạng thái. Retry tăng RetryCount, xóa ErrorCode/ErrorMessage và mốc bắt đầu/kết thúc cũ; vượt MaxRetries trả 409.
+API Giai đoạn 4 chỉ cho phép `Pending → Cancelled` và `Failed → Pending`; publisher Giai đoạn 5 thực hiện `Pending → Queued` sau broker confirm; Consumer Giai đoạn 6 thực hiện nguyên tử `Queued → Processing` và ghi JobLog. Các trạng thái Completed/Failed do xử lý file thuộc Giai đoạn 7. Không cho phép client gửi status để tự đặt trạng thái. Retry tăng RetryCount, xóa ErrorCode/ErrorMessage và mốc bắt đầu/kết thúc cũ; vượt MaxRetries trả 409.
 
 Mỗi Job mới, lần hủy và lần retry đều ghi JobLog với loại sự kiện, trạng thái cũ/mới, thông điệp không chứa dữ liệu nhạy cảm và UTC timestamp.
 
@@ -34,4 +34,5 @@ Mỗi Job mới, lần hủy và lần retry đều ghi JobLog với loại sự
 - [Thiết kế database](database-design.md)
 - [ERD](diagrams/jobs-erd.md)
 - [Sơ đồ trạng thái](diagrams/job-state.md)
+- [Worker và Consumer](worker-consumer.md)
 - [Báo cáo kiểm thử Giai đoạn 4](report/phase-4-testing.md)

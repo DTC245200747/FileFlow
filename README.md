@@ -2,7 +2,7 @@
 
 FileFlow là backend .NET quản lý tệp và các công việc xử lý tệp theo hướng bất đồng bộ. Nội dung tệp được lưu trên filesystem; PostgreSQL lưu metadata, Job, lịch sử trạng thái và Outbox; RabbitMQ nhận message công việc sau khi Outbox Publisher được broker xác nhận.
 
-> **Trạng thái hiện tại:** đã hoàn thành Giai đoạn 1–5. Giai đoạn 5 đã có RabbitMQ publisher và Transactional Outbox. Chưa có Consumer xử lý message, nên Job chưa được xử lý thành `Completed`.
+> **Trạng thái hiện tại:** đã hoàn thành Giai đoạn 1–6. Giai đoạn 6 đã có Background Worker và RabbitMQ Consumer, nhận Job từ `Queued` sang `Processing`. Xử lý ảnh, thumbnail, ZIP và chuyển sang `Completed` thuộc Giai đoạn 7.
 
 ## Các giai đoạn
 
@@ -13,6 +13,7 @@ FileFlow là backend .NET quản lý tệp và các công việc xử lý tệp 
 | **3 – Quản lý tệp** | Upload, liệt kê/tìm kiếm/phân trang, xem metadata, tải xuống và xóa mềm; kiểm tra kích thước, phần mở rộng, MIME type; lưu tệp an toàn trên filesystem và metadata trong PostgreSQL. |
 | **4 – Quản lý Job** | Tạo, xem, lọc, phân trang Job; xem JobLog; hủy Job Pending và retry Job Failed; lưu lịch sử trạng thái và migration riêng. |
 | **5 – Message Queue** | Tạo `FileProcessingMessage`, khai báo RabbitMQ topology, publisher confirms, retry và Transactional Outbox; Job chỉ chuyển sang Queued sau xác nhận từ RabbitMQ. |
+| **6 – Background Worker** | Worker consume `fileflow.jobs` bằng manual ACK; xác thực message, đối chiếu MessageId với Outbox, nhận Job Queued sang Processing, ghi JobLog, xử lý duplicate và gửi message lỗi tới DLQ. |
 
 ## Tính năng hiện có
 
@@ -23,7 +24,7 @@ FileFlow là backend .NET quản lý tệp và các công việc xử lý tệp 
 - Job hỗ trợ các loại `ImageConvert`, `Thumbnail`, `ZipCompress`; tham số nhận JSON object và có giới hạn kích thước.
 - Outbox lưu cùng transaction với Job; publisher claim message bằng lease, retry có backoff và chỉ đánh dấu Processed sau publisher confirm.
 - RabbitMQ topology gồm exchange `fileflow.exchange`, queue `fileflow.jobs`, routing key `file.process`, DLX `fileflow.dlx` và DLQ `fileflow.failed`.
-- Worker hiện chỉ poll Outbox và publish message. Queue chưa có Consumer ở giai đoạn này.
+- Worker có hai Hosted Service riêng: poll/publish Outbox và consume queue. Consumer chưa xử lý nội dung file và không chuyển Job sang Completed.
 
 ## Kiến trúc
 
@@ -38,7 +39,9 @@ flowchart LR
     DB --> Outbox[Outbox Publisher trong Worker]
     Outbox --> Exchange[RabbitMQ Exchange]
     Exchange --> Queue[(RabbitMQ Queue)]
-    Queue -. Consumer ở Giai đoạn 6 .-> Processor[Xử lý Job]
+    Queue --> Consumer[Consumer Giai đoạn 6]
+    Consumer -->|Job Queued → Processing + JobLog| DB
+    Consumer -. xử lý file ở Giai đoạn 7 .-> Processor[Xử lý Job]
 ```
 
 | Project | Trách nhiệm |
@@ -47,7 +50,7 @@ flowchart LR
 | `src/FileFlow.Application` | DTO, service, repository contract, message contract và serializer. |
 | `src/FileFlow.Infrastructure` | EF Core/PostgreSQL, repository, lưu file, RabbitMQ connection/topology/publisher. |
 | `src/FileFlow.Api` | HTTP controllers, cấu hình ứng dụng, Swagger và `GET /health`. |
-| `src/FileFlow.Worker` | Tiến trình nền đọc Outbox và publish message; chưa consume queue. |
+| `src/FileFlow.Worker` | Hai Hosted Service độc lập: Outbox publisher và RabbitMQ consumer. |
 | `tests/FileFlow.UnitTests` | Kiểm thử quy tắc Domain và Application. |
 | `tests/FileFlow.IntegrationTests` | Kiểm thử HTTP bằng ASP.NET Core TestServer. |
 
@@ -172,7 +175,9 @@ Mở Swagger tại `http://localhost:5161/swagger`. `GET /health` kiểm tra API
 3. PostgreSQL lưu Job ở Pending, JobLog Created và Outbox message trong cùng transaction.
 4. Worker claim Outbox message và publish persistent JSON lên RabbitMQ.
 5. Sau publisher confirm, Worker đánh dấu Outbox Processed, chuyển Job sang Queued và ghi JobLog.
-6. Nếu publish lỗi, Job không bị báo Queued; Outbox được lên lịch retry. Message có thể được gửi lại nếu tiến trình dừng sau khi broker nhận nhưng trước khi database xác nhận, vì vậy Consumer tương lai cần idempotent theo `MessageId`.
+6. Consumer xác thực contract và kiểm tra MessageId trong Outbox; chỉ Job Queued phù hợp mới được cập nhật nguyên tử sang Processing cùng JobLog.
+7. Consumer ACK sau khi transaction PostgreSQL commit. Message trùng được ACK mà không tạo JobLog lặp; message lỗi/không thể xử lý được reject qua DLX sang DLQ.
+8. Nếu publish lỗi, Job không bị báo Queued; Outbox được lên lịch retry. Consumer chưa thực hiện xử lý file hoặc chuyển Job sang Completed.
 
 ## Migration và database
 
@@ -180,7 +185,7 @@ Mở Swagger tại `http://localhost:5161/swagger`. `GET /health` kiểm tra API
 | --- | --- |
 | `InitialCreate` | Schema quản lý metadata File. |
 | `AddJobManagement` | Các bảng Job, JobLog và JobResult. |
-| `AddTransactionalOutbox` | Bảng Outbox, trạng thái publish/retry và các index. |
+| `AddTransactionalOutbox` | Bảng Outbox, trạng thái publish/retry và các index. Giai đoạn 6 không thêm migration database. |
 
 Migration Giai đoạn 5 chưa được áp dụng lên PostgreSQL trong lần triển khai trước do database local không khả dụng. Hãy cấu hình database rồi chạy lệnh update ở phần khởi động trước khi dùng API/Worker.
 
@@ -191,8 +196,9 @@ dotnet build FileFlow.slnx
 dotnet test FileFlow.slnx
 ```
 
-Kết quả kiểm thử gần nhất được ghi tại [báo cáo Giai đoạn 5](docs/report/phase-5-testing.md): build thành công, 29 unit test và 4 integration test đạt. Integration test HTTP dùng TestServer; chưa thay thế kiểm thử với PostgreSQL/RabbitMQ thật. Các hướng dẫn và báo cáo cũ hơn:
+Kết quả kiểm thử gần nhất được ghi tại [báo cáo Giai đoạn 6](docs/report/phase-6-testing.md). Integration test HTTP dùng TestServer; kiểm thử RabbitMQ/PostgreSQL thật cần các dịch vụ đang chạy. Các báo cáo trước:
 
+- [Báo cáo Giai đoạn 5](docs/report/phase-5-testing.md)
 - [Báo cáo Giai đoạn 2–3](docs/report/phase-2-3-testing.md)
 - [Báo cáo Giai đoạn 4](docs/report/phase-4-testing.md)
 
@@ -206,12 +212,12 @@ Kết quả kiểm thử gần nhất được ghi tại [báo cáo Giai đoạn
 - [RabbitMQ và luồng tích hợp](docs/rabbitmq-integration.md)
 - [Message Contract](docs/message-contract.md)
 - [Transactional Outbox và phục hồi](docs/outbox-pattern.md)
+- [Background Worker và RabbitMQ Consumer](docs/worker-consumer.md)
 
 ## Phạm vi chưa triển khai
 
-- RabbitMQ Consumer và xử lý message trong queue.
-- Chuyển Job sang Processing, Completed hoặc Failed bởi Worker xử lý.
-- Chuyển đổi ảnh, tạo thumbnail, nén ZIP và ghi JobResult thực tế.
+- Xử lý nội dung file, chuyển Job sang Completed/Failed và ghi JobResult thực tế.
+- Chuyển đổi ảnh, tạo thumbnail, nén ZIP.
 - Frontend, SignalR, phân quyền người dùng và cơ chế lưu trữ phân tán.
 
-Các phần này không thuộc Giai đoạn 1–5 hiện tại.
+Các phần này thuộc Giai đoạn 7 trở đi.

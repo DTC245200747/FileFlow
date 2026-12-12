@@ -8,7 +8,9 @@ builder.Services.AddFileFlowInfrastructure(builder.Configuration, builder.Enviro
 builder.Services.AddFileFlowMessaging(builder.Configuration);
 builder.Services.Configure<OutboxPublisherOptions>(builder.Configuration.GetSection(OutboxPublisherOptions.SectionName));
 builder.Services.AddScoped<OutboxPublishingService>();
+builder.Services.AddScoped<FileProcessingDeliveryHandler>();
 builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<RabbitMqConsumerWorker>();
 
 var host = builder.Build();
 host.Run();

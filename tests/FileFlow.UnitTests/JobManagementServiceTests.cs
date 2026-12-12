@@ -125,15 +125,18 @@ public sealed class JobManagementServiceTests
     }
 
     [Fact]
-    public void StateTransitionPolicy_AllowsOnlyPhaseFourTransitions()
+    public void StateTransitionPolicy_AllowsOnlyTransitionsImplementedThroughPhaseSix()
     {
         Assert.True(JobStateTransitions.IsAllowed(JobStatus.Pending, JobStatus.Cancelled));
         Assert.True(JobStateTransitions.IsAllowed(JobStatus.Failed, JobStatus.Pending));
+        Assert.True(JobStateTransitions.IsAllowed(JobStatus.Queued, JobStatus.Processing));
         Assert.False(JobStateTransitions.IsAllowed(JobStatus.Completed, JobStatus.Pending));
         Assert.False(JobStateTransitions.IsAllowed(JobStatus.Cancelled, JobStatus.Processing));
         Assert.False(JobStateTransitions.IsAllowed(JobStatus.Cancelled, JobStatus.Completed));
         Assert.False(JobStateTransitions.IsAllowed(JobStatus.Pending, JobStatus.Processing));
         Assert.False(JobStateTransitions.IsAllowed(JobStatus.Pending, JobStatus.Completed));
+        Assert.False(JobStateTransitions.IsAllowed(JobStatus.Processing, JobStatus.Completed));
+        Assert.False(JobStateTransitions.IsAllowed(JobStatus.Cancelled, JobStatus.Processing));
     }
 
     private static CreateJobRequest Request(JobType jobType = JobType.Thumbnail, System.Text.Json.JsonElement? parameters = null) =>

@@ -8,6 +8,7 @@ public static class JobStateTransitions
         {
             (JobStatus.Pending, JobStatus.Cancelled) => true,
             (JobStatus.Pending, JobStatus.Queued) => true,
+            (JobStatus.Queued, JobStatus.Processing) => true,
             (JobStatus.Failed, JobStatus.Pending) => true,
             _ => false
         };

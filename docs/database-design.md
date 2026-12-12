@@ -1,6 +1,6 @@
 # Thiết kế database FileFlow
 
-FileFlow dùng PostgreSQL. Nội dung file nằm trên filesystem; database chỉ lưu metadata và trạng thái xử lý. Migration `InitialCreate` hiện có giữ nguyên; Giai đoạn 4 chỉ thêm ba bảng Job.
+FileFlow dùng PostgreSQL. Nội dung file nằm trên filesystem; database lưu metadata và trạng thái xử lý. `InitialCreate` được giữ nguyên; các migration sau bổ sung Job và Outbox. Giai đoạn 6 không thêm bảng hoặc migration mới.
 
 ## Bảng
 
@@ -8,12 +8,13 @@ FileFlow dùng PostgreSQL. Nội dung file nằm trên filesystem; database ch�
 - `Jobs`: FileId, JobType, Status, JSONB Parameters, Priority, số lần retry, lỗi an toàn và các mốc thời gian.
 - `JobLogs`: sự kiện tạo, hủy, retry và lịch sử trạng thái theo Job.
 - `JobResults`: cấu trúc metadata đầu ra dự kiến cho giai đoạn xử lý tương lai; Giai đoạn 4 không ghi kết quả giả.
+- `OutboxMessages`: payload message, MessageId, trạng thái publish, retry và lease của Outbox Publisher. Một Job có thể liên kết nhiều Outbox message qua các lần retry.
 
 Enum `JobType` và `JobStatus` được lưu thành chuỗi varchar để thêm giá trị mới mà không phụ thuộc mã số enum. `Parameters` lưu dưới dạng PostgreSQL `jsonb`.
 
 Các khóa ngoại dùng `RESTRICT`: Job tham chiếu File không bị xóa vật lý, JobLogs/JobResults không bị xóa dây chuyền khi xóa Job. Hiện không có API xóa Job. File được xóa mềm nên lịch sử Job vẫn truy vấn được; API tạo Job từ chối File đã xóa.
 
-Index: `Jobs(FileId)`, `Jobs(Status, CreatedAtUtc)`, `Jobs(JobType, CreatedAtUtc)`, `JobLogs(JobId, CreatedAtUtc)`, `JobResults(JobId)`.
+Index: `Jobs(FileId)`, `Jobs(Status, CreatedAtUtc)`, `Jobs(JobType, CreatedAtUtc)`, `JobLogs(JobId, CreatedAtUtc)`, `JobResults(JobId)`, `OutboxMessages(MessageId)` unique, `OutboxMessages(Status, AvailableAtUtc, CreatedAtUtc)`, `OutboxMessages(JobId)`.
 
 ## ERD
 
@@ -22,6 +23,7 @@ erDiagram
     FILES ||--o{ JOBS : has
     JOBS ||--o{ JOB_LOGS : records
     JOBS ||--o{ JOB_RESULTS : produces
+    JOBS ||--o{ OUTBOX_MESSAGES : publishes
     FILES {
         uuid Id PK
         varchar OriginalFileName
@@ -60,6 +62,17 @@ erDiagram
         varchar ContentType
         bigint SizeBytes
         timestamptz CreatedAtUtc
+    }
+    OUTBOX_MESSAGES {
+        uuid Id PK
+        uuid MessageId UK
+        uuid JobId FK
+        varchar MessageType
+        jsonb Payload
+        varchar Status
+        integer RetryCount
+        timestamptz CreatedAtUtc
+        timestamptz ProcessedAtUtc
     }
 ```
 
