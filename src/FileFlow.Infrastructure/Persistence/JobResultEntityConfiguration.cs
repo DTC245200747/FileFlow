@@ -16,6 +16,6 @@ public sealed class JobResultEntityConfiguration : IEntityTypeConfiguration<JobR
         builder.Property(result => result.ContentType).HasMaxLength(255).IsRequired();
         builder.Property(result => result.SizeBytes).IsRequired();
         builder.Property(result => result.CreatedAtUtc).IsRequired();
-        builder.HasIndex(result => result.JobId);
+        builder.HasIndex(result => result.JobId).IsUnique();
     }
 }

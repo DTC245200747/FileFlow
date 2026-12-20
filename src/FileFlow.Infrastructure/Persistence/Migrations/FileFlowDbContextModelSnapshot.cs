@@ -214,7 +214,7 @@ namespace FileFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("JobId");
+                    b.HasIndex("JobId").IsUnique();
 
                     b.ToTable("JobResults", (string)null);
                 });

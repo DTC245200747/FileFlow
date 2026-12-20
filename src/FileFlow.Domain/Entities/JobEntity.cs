@@ -74,4 +74,22 @@ public sealed class JobEntity
         CompletedAtUtc = null;
         UpdatedAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc);
     }
+
+    public void Complete(DateTime occurredAtUtc)
+    {
+        JobStateTransitions.EnsureAllowed(Status, JobStatus.Completed);
+        Status = JobStatus.Completed;
+        CompletedAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc);
+        UpdatedAtUtc = CompletedAtUtc.Value;
+    }
+
+    public void Fail(string errorCode, string errorMessage, DateTime occurredAtUtc)
+    {
+        JobStateTransitions.EnsureAllowed(Status, JobStatus.Failed);
+        Status = JobStatus.Failed;
+        ErrorCode = errorCode.Length > 100 ? errorCode[..100] : errorCode;
+        ErrorMessage = errorMessage.Length > 2000 ? errorMessage[..2000] : errorMessage;
+        CompletedAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc);
+        UpdatedAtUtc = CompletedAtUtc.Value;
+    }
 }

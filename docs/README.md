@@ -29,3 +29,5 @@ FileFlow đã hoàn thành Giai đoạn 1–6. Hệ thống có API quản lý f
 - [Giai đoạn 5](report/phase-5-testing.md)
 - [Giai đoạn 6](report/phase-6-testing.md)
 - [Giai đoạn 6](report/phase-6-testing.md)
+
+- [Xử lý tệp Giai đoạn 7](file-processors.md)

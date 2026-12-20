@@ -3,6 +3,7 @@ using FileFlow.Api.DTOs;
 using FileFlow.Application.DTOs;
 using FileFlow.Application.Interfaces;
 using FileFlow.Application.Services;
+using FileFlow.Application.Processing;
 using FileFlow.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +11,7 @@ namespace FileFlow.Api.Controllers;
 
 [ApiController]
 [Route("api/jobs")]
-public sealed class JobsController(IJobManagementService jobs) : ControllerBase
+public sealed class JobsController(IJobManagementService jobs, IJobResultService results) : ControllerBase
 {
     /// <summary>Tạo Job đang chờ xử lý cho một tệp đã tải lên.</summary>
     [HttpPost]
@@ -70,6 +71,29 @@ public sealed class JobsController(IJobManagementService jobs) : ControllerBase
     {
         var result = await jobs.GetLogsAsync(id, page, pageSize, cancellationToken);
         return result is null ? NotFound(new ApiErrorResponse("job_not_found", "Không tìm thấy Job.")) : Ok(result);
+    }
+
+    [HttpGet("{id:guid}/result")]
+    public async Task<ActionResult<JobResultDto>> GetResult(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await results.GetAsync(id, cancellationToken);
+        return result is null ? NotFound(new ApiErrorResponse("job_result_not_found", "Job chưa có kết quả.")) : Ok(result);
+    }
+
+    [HttpGet("{id:guid}/result/download")]
+    public async Task<IActionResult> DownloadResult(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await results.OpenDownloadAsync(id, cancellationToken);
+        return result is null ? NotFound(new ApiErrorResponse("job_result_not_found", "Job chưa có kết quả."))
+            : File(result.Content, result.ContentType, Path.GetFileName(result.FileName));
+    }
+
+    [HttpGet("{id:guid}/completed")]
+    public async Task<IActionResult> IsCompleted(Guid id, CancellationToken cancellationToken)
+    {
+        var completed = await results.IsCompletedAsync(id, cancellationToken);
+        return completed is null ? NotFound(new ApiErrorResponse("job_not_found", "Không tìm thấy Job."))
+            : Ok(new { jobId = id, completed });
     }
 }
 

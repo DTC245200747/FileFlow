@@ -4,6 +4,7 @@ using FileFlow.Infrastructure.Messaging;
 using FileFlow.Infrastructure.Storage;
 using FileFlow.Application.Messaging;
 using FileFlow.Application.Services;
+using FileFlow.Application.Processing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,8 +26,15 @@ public static class DependencyInjection
         services.AddScoped<IFileRepository, FileRepository>();
         services.AddScoped<IJobRepository, JobRepository>();
         services.AddScoped<IJobMessageRepository, JobMessageRepository>();
+        services.AddScoped<IFileProcessingRepository, FileProcessingRepository>();
         services.AddScoped<IJobMessageHandler, JobMessageHandler>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
+        services.AddScoped<IJobResultService, JobResultService>();
+        services.AddScoped<JobFileProcessingService>();
+        services.AddSingleton<IFileProcessor, ImageConvertProcessor>();
+        services.AddSingleton<IFileProcessor, ThumbnailProcessor>();
+        services.AddSingleton<IFileProcessor, ZipCompressProcessor>();
+        services.AddSingleton<IFileProcessorFactory, FileProcessorFactory>();
 
         var configuredStorageRoot = configuration[$"{FileStorageOptions.SectionName}:RootPath"]
             ?? new FileStorageOptions().RootPath;

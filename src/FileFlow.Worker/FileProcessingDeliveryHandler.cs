@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using FileFlow.Application.Messaging;
 using FileFlow.Infrastructure.Messaging;
+using FileFlow.Application.Processing;
 using Microsoft.Extensions.Logging;
 
 namespace FileFlow.Worker;
@@ -10,6 +11,7 @@ namespace FileFlow.Worker;
 public sealed class FileProcessingDeliveryHandler(
     IMessageSerializer serializer,
     IJobMessageHandler jobs,
+    JobFileProcessingService processor,
     RabbitMqOptions options,
     ILogger<FileProcessingDeliveryHandler> logger)
 {
@@ -66,6 +68,8 @@ public sealed class FileProcessingDeliveryHandler(
 
         if (result is JobMessageHandlingResult.Started or JobMessageHandlingResult.AlreadyHandled)
         {
+            if (result == JobMessageHandlingResult.Started)
+                await processor.ProcessAsync(message.JobId, cancellationToken);
             await acknowledger.AcknowledgeAsync(cancellationToken);
             logger.LogInformation("Đã ACK message. MessageId={MessageId}, JobId={JobId}, Result={Result}.",
                 message.MessageId, message.JobId, result);

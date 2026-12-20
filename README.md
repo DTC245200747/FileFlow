@@ -214,10 +214,6 @@ Kết quả kiểm thử gần nhất được ghi tại [báo cáo Giai đoạn
 - [Transactional Outbox và phục hồi](docs/outbox-pattern.md)
 - [Background Worker và RabbitMQ Consumer](docs/worker-consumer.md)
 
-## Phạm vi chưa triển khai
+## Giai đoạn 7: xử lý tệp
 
-- Xử lý nội dung file, chuyển Job sang Completed/Failed và ghi JobResult thực tế.
-- Chuyển đổi ảnh, tạo thumbnail, nén ZIP.
-- Frontend, SignalR, phân quyền người dùng và cơ chế lưu trữ phân tán.
-
-Các phần này thuộc Giai đoạn 7 trở đi.
+Đã triển khai ImageConvert (JPEG/PNG/WebP), Thumbnail, ZipCompress, tích hợp vào RabbitMQ Consumer, lưu JobResult và API xem/tải kết quả. Chi tiết Parameters, luồng xử lý, giới hạn và ví dụ API nằm trong [tài liệu File Processors](docs/file-processors.md).

@@ -41,6 +41,8 @@ public sealed class JobMessageRepository(FileFlowDbContext dbContext) : IJobMess
         if (!fileExists)
             return JobMessageHandlingResult.FileNotFound;
 
+        if (job.Status == JobStatus.Processing)
+            return JobMessageHandlingResult.Started;
         if (job.Status != JobStatus.Queued)
             return job.Status == JobStatus.Pending
                 ? JobMessageHandlingResult.NotReady
